@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>AI Crime Predictor & Safe Route Recommendation</title>
+<style>
+body {
+    font-family: Arial;
+    background-color: #000000;
+    color: white;
+    text-align: center;
+    padding: 20px;
+}
+
+h1 {
+    color: #00ffff;
+}
+
+.container {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 50px;
+    margin-top: 30px;
+}
+
+.card {
+    background-color: #111111;
+    border-radius: 10px;
+    padding: 20px;
+    width: 400px;
+    box-shadow: 0px 4px 15px rgba(0,255,255,0.3);
+}
+
+.card h2 {
+    color: #00ffff;
+}
+
+.input-output {
+    display: flex;
+    justify-content: space-between;
+    margin: 12px 0;
+    font-size: 16px;
+}
+
+.label {
+    font-weight: bold;
+    color: #ffffff;
+}
+
+input[type=text], input[type=time] {
+    background-color: #222222;
+    color: white;
+    border: 1px solid #00ffff;
+    border-radius: 5px;
+    padding: 5px;
+    width: 160px;
+}
+
+button {
+    padding: 10px 20px;
+    margin-top: 15px;
+    border: none;
+    border-radius: 8px;
+    background-color: #00ffff;
+    color: black;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+button:hover {
+    background-color: #00ffcc;
+}
+
+.output {
+    font-weight: bold;
+    color: #00ff00;
+}
+.output.high { color: #ff3333; }  /* High risk red */
+.output.low { color: #00ff00; }   /* Low risk green */
+
+.route-option {
+    margin: 5px 0;
+}
+.route-option span { font-weight: bold; }
+
+.crime-list, .tips-list {
+    text-align: left;
+    margin-top: 10px;
+    font-size: 14px;
+}
+.crime-list { color: #ff6666; }
+.tips-list { color: #66ff66; }
+
+.sos-link {
+    display: inline-block;
+    padding: 10px 20px;
+    background-color: red;
+    color: white;
+    border-radius: 8px;
+    font-weight: bold;
+    text-decoration: none;
+    margin-right: 10px;
+}
+
+.reached-button {
+    background-color: #00ff66;
+    color: black;
+    font-weight: bold;
+    border-radius: 8px;
+    padding: 10px 20px;
+    border: none;
+    cursor: pointer;
+}
+</style>
+</head>
+<body>
+
+<h1>AI Crime Predictor & Safety Tips</h1>
+
+<div class="container">
+    <!-- Input Card -->
+    <div class="card">
+        <h2>Journey Input</h2>
+
+        <div class="input-output">
+            <div class="label">Start Taluka:</div>
+            <input type="text" id="start" placeholder="Enter start taluka">
+        </div>
+
+        <div class="input-output">
+            <div class="label">Destination:</div>
+            <input type="text" id="destination" placeholder="Enter destination">
+        </div>
+
+        <div class="input-output">
+            <div class="label">Journey Time:</div>
+            <input type="time" id="time">
+            <select id="ampm">
+                <option>AM</option>
+                <option>PM</option>
+            </select>
+        </div>
+
+        <button onclick="predict()">Predict Risk & Route</button>
+    </div>
+
+    <!-- Output Card -->
+    <div class="card">
+        <h2>Prediction Result</h2>
+
+        <!-- TOP SECTION: Arrival + Suggested Route -->
+        <div class="input-output">
+            <div class="label">Estimated Arrival:</div>
+            <div class="output" id="predictedTime">--</div>
+        </div>
+
+        <div class="input-output">
+            <div class="label">Suggested Route:</div>
+            <div class="output" id="route">
+                <div class="route-option" id="carRoute">--</div>
+                <div class="route-option" id="cabRoute">--</div>
+                <div class="route-option" id="trainRoute">--</div>
+            </div>
+        </div>
+
+        <!-- BOTTOM SECTION: Risk + Crimes + Tips -->
+        <div class="input-output">
+            <div class="label">Predicted Risk:</div>
+            <div class="output" id="risk">--</div>
+        </div>
+
+        <div class="crime-list" id="crimeList">
+            <!-- Possible crimes will appear here -->
+        </div>
+
+        <div class="tips-list" id="tipsList">
+            <!-- Safety tips will appear here -->
+        </div>
+
+        <!-- REACHED & SOS -->
+        <div style="margin-top:20px;">
+            <button class="reached-button" onclick="alert('✅ Journey marked as completed. Stay safe!')">I Have Reached</button>
+
+            <!-- Pure HTML SOS button -->
+            <a class="sos-link" href="sms:+911234567890?body=⚠️ SOS! I am in danger. Please help me immediately!">SOS</a>
+        </div>
+    </div>
+</div>
+
+<script>
+function convertTo12Hour(hour24, minute) {
+    let ampm = hour24 >= 12 ? "PM" : "AM";
+    let hour12 = hour24 % 12;
+    if(hour12 === 0) hour12 = 12;
+    return hour12 + ":" + (minute < 10 ? "0"+minute : minute) + " " + ampm;
+}
+
+function predict() {
+    let start = document.getElementById("start").value.trim();
+    let dest = document.getElementById("destination").value.trim();
+    let time = document.getElementById("time").value;
+    let ampm = document.getElementById("ampm").value;
+
+    if(!time) {
+        alert("Please enter a journey time");
+        return;
+    }
+
+    let parts = time.split(":");
+    let hour = parseInt(parts[0]);
+    let minute = parseInt(parts[1]);
+    if(ampm==="PM" && hour<12) hour +=12;
+    if(ampm==="AM" && hour===12) hour=0;
+
+    // Determine Risk (High or Low)
+    let risk = "Low";
+    let crimes = [];
+    let tips = [];
+    if(hour>=0 && hour<6) { // Late night
+        risk = "High";
+        crimes = ["Robbery", "Chain-snatching", "Harassment", "Assault"];
+        tips = [
+            "Carry pepper spray",
+            "Avoid isolated roads",
+            "Travel in groups if possible",
+            "Stay alert and keep phone handy"
+        ];
+    } else { // Daytime / safe
+        risk = "Low";
+        crimes = ["Traffic fines", "Petty theft", "Minor scuffles"];
+        tips = [
+            "Keep valuables secured",
+            "Follow traffic rules",
+            "Be aware of surroundings"
+        ];
+    }
+
+    // Estimated travel time (simulated)
+    let travelMinutes = (risk==="High") ? 45 : 20;
+    let arrivalHour = hour + Math.floor((minute+travelMinutes)/60);
+    let arrivalMinute = (minute + travelMinutes)%60;
+    let arrivalDisplay = convertTo12Hour(arrivalHour%24, arrivalMinute);
+
+    // Suggested Route
+    let carRoute = "Car: " + travelMinutes + " mins via main roads";
+    let cabRoute = "Cab: " + (travelMinutes+5) + " mins, safer route";
+    let trainRoute = "Train: " + (travelMinutes-5) + " mins, fastest";
+
+    // Update outputs
+    let riskElem = document.getElementById("risk");
+    riskElem.innerText = risk;
+    riskElem.className = "output " + risk.toLowerCase();
+
+    // Crimes display
+    let crimeElem = document.getElementById("crimeList");
+    crimeElem.innerHTML = "<b>Possible Crimes / Road Incidents:</b><ul>";
+    crimes.forEach(c => { crimeElem.innerHTML += "<li>"+c+"</li>"; });
+    crimeElem.innerHTML += "</ul>";
+
+    // Safety tips display
+    let tipsElem = document.getElementById("tipsList");
+    tipsElem.innerHTML = "<b>Precaution Tips:</b><ul>";
+    tips.forEach(t => { tipsElem.innerHTML += "<li>"+t+"</li>"; });
+    tipsElem.innerHTML += "</ul>";
+
+    document.getElementById("predictedTime").innerText = arrivalDisplay;
+    document.getElementById("carRoute").innerText = carRoute;
+    document.getElementById("cabRoute").innerText = cabRoute;
+    document.getElementById("trainRoute").innerText = trainRoute;
+}
+</script>
+
+</body>
+</html>
